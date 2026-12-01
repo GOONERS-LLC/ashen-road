@@ -1,4 +1,4 @@
-name: iOS Build
+name: Build
 
 on:
   push:
@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  APP_VERSION: "0.4.0"
 
 jobs:
   validate:
@@ -25,8 +28,92 @@ jobs:
           -project AshenRoad.xcodeproj
           -scheme AshenRoad
           -sdk iphonesimulator
-          -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+          -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO
+
+  unsigned-ipa:
+    name: Unsigned IPA (iPhone and iPad)
+    needs: validate
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build for device
+        run: >
+          xcodebuild build
+          -project AshenRoad.xcodeproj
+          -scheme AshenRoad
+          -configuration Release
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+      - name: Package IPA
+        shell: bash
+        run: |
+          mkdir -p Payload dist
+          cp -R "build/Build/Products/Release-iphoneos/Ashen Road.app" Payload/
+          zip -qry "dist/AshenRoad-${APP_VERSION}-unsigned.ipa" Payload
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AshenRoad-ipa-unsigned
+          path: dist/*.ipa
+          if-no-files-found: error
+
+  mac:
+    name: Mac app (Apple silicon and Intel)
+    needs: validate
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build universal Mac Catalyst app
+        run: >
+          xcodebuild build
+          -project AshenRoad.xcodeproj
+          -scheme AshenRoad
+          -configuration Release
+          -destination 'generic/platform=macOS,variant=Mac Catalyst'
+          -derivedDataPath build
+          ARCHS="arm64 x86_64"
+          ONLY_ACTIVE_ARCH=NO
+          CODE_SIGNING_ALLOWED=NO
+      - name: Package Apple silicon, Intel, and universal builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="build/Build/Products/Release-maccatalyst/Ashen Road.app"
+          lipo -info "$SRC/Contents/MacOS/Ashen Road"
+          mkdir -p dist
+          package() {
+            local label="$1" arch="$2"
+            local dir="pkg-$label"
+            rm -rf "$dir" && mkdir -p "$dir"
+            cp -R "$SRC" "$dir/"
+            local bin="$dir/Ashen Road.app/Contents/MacOS/Ashen Road"
+            if [ "$arch" != "universal" ]; then
+              lipo "$bin" -thin "$arch" -output "$bin.thin"
+              mv "$bin.thin" "$bin"
+            fi
+            lipo -info "$bin"
+            codesign --force --deep --sign - "$dir/Ashen Road.app"
+            ditto -c -k --keepParent "$dir/Ashen Road.app" "dist/AshenRoad-${APP_VERSION}-mac-${label}.zip"
+          }
+          package apple-silicon arm64
+          package intel x86_64
+          package universal universal
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AshenRoad-mac
+          path: dist/*.zip
+          if-no-files-found: error
 
   signed-ipa:
     name: Signed IPA

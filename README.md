@@ -6,7 +6,7 @@ An original, choice-driven dark-fantasy iOS text adventure. It is inspired only 
 
 Ashen Road is a premium-feeling, one-handed story RPG about carrying a stolen signal through a country where roads have stopped leading home. Its visual language is original: rendered storm coasts, cinder flats, river mist, a lighthouse silhouette, warm-gold actions, and a deliberately quiet reading surface.
 
-The current playable story contains four chapters, multiple approaches to the lighthouse, tracked Resolve / Supplies / Renown, a decision journal, persistent Continue data, and three distinct endings. The narrative system is intentionally data-driven, so new chapters, consequences, companions, codex entries, and save slots can be added without rebuilding the UI.
+The current game has four origins, four attributes with no dice, 49 pieces of gear, turn-based fights, an open world of seven regions reached from the Waymark Stone, nine side quests, 115 scenes, 17 fights, and 11 endings. It runs on iPhone, iPad, and Mac (Apple silicon and Intel).
 
 ## Open it in Xcode
 
