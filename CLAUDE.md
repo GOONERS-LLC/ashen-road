@@ -4,7 +4,7 @@ Last updated: 2026-12-01 (version 0.4.0)
 
 ## What exists today
 
-Ashen Road is an original SwiftUI narrative RPG for iPhone, iPad, and Mac (Mac Catalyst, Apple silicon and Intel). It shares genre mechanics with text RPGs like Eldrum (attributes, gear, turn-based fights, factions, an open map) but contains no Eldrum text, story, characters, locations, art, or names. Keep it that way.
+Ashen Road is an original SwiftUI narrative RPG for iPhone and iPad. Mac builds are paused for now. It shares genre mechanics with text RPGs like Eldrum (attributes, gear, turn-based fights, factions, an open map) but contains no Eldrum text, story, characters, locations, art, or names. Keep it that way.
 
 Design rule from the owner: no dice. Every outcome is decided by the text, the player's attributes, items, flags, and gear. Locked choices stay visible and say what they need.
 
@@ -35,8 +35,8 @@ Design rule from the owner: no dice. Every outcome is decided by the text, the p
 | LongRoadView.swift | Endless mode |
 | MainMenuView.swift | Menu, codex, settings, JourneyPersistence |
 | SceneBackdrop.swift | Decorative scene art |
-| project.yml | XcodeGen project (iOS + Mac Catalyst) |
-| .github/workflows/ios.yml | CI: simulator build, unsigned IPA, Mac zips built natively on Apple silicon (macos-15) and Intel (macos-15-intel) runners, optional signed IPA |
+| project.yml | XcodeGen project (iOS) |
+| .github/workflows/ios.yml | CI: simulator build, unsigned IPA, optional signed IPA |
 
 Colours are declared on `ShapeStyle where Self == Color`. Do not add colour names SwiftUI already has (for example `indigo`).
 
@@ -51,9 +51,9 @@ Colours are declared on `ShapeStyle where Self == Color`. Do not add colour name
 
 ## Releases
 
-CI artifacts: `AshenRoad-ipa-unsigned`, `AshenRoad-mac-apple-silicon`, and `AshenRoad-mac-intel`. Downloads are published on the public site repo GOONERS-LLC/goonersLLC under `downloads/ashenroad/` with a card in `index.html` and a page `ashenroad.html`. The Mac builds are ad-hoc signed; players open them with right-click, Open the first time.
+CI artifact: `AshenRoad-ipa-unsigned`. Downloads are published on the public site repo GOONERS-LLC/goonersLLC under `downloads/ashenroad/` with a card in `index.html` and a page `ashenroad.html`.
 
-Repository: https://github.com/GOONERS-LLC/ashen-road (private).
+Repository: https://github.com/GOONERS-LLC/ashen-road (public).
 
 ## Recommended next work
 
