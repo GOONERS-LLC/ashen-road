@@ -36,7 +36,7 @@ Design rule from the owner: no dice. Every outcome is decided by the text, the p
 | MainMenuView.swift | Menu, codex, settings, JourneyPersistence |
 | SceneBackdrop.swift | Decorative scene art |
 | project.yml | XcodeGen project (iOS) |
-| .github/workflows/ios.yml | CI: simulator build, unsigned IPA, optional signed IPA |
+| .github/workflows/ios.yml | CI: the iOS build runs on Apple silicon (macos-26) and Intel (macos-26-intel) at once; each uploads the unsigned IPA. Optional signed IPA job |
 
 Colours are declared on `ShapeStyle where Self == Color`. Do not add colour names SwiftUI already has (for example `indigo`).
 
@@ -51,7 +51,7 @@ Colours are declared on `ShapeStyle where Self == Color`. Do not add colour name
 
 ## Releases
 
-CI artifact: `AshenRoad-ipa-unsigned`. Downloads are published on the public site repo GOONERS-LLC/goonersLLC under `downloads/ashenroad/` with a card in `index.html` and a page `ashenroad.html`.
+CI artifacts: `AshenRoad-ipa-unsigned-apple-silicon` and `AshenRoad-ipa-unsigned-intel` (identical; use whichever finishes first). Downloads are published on the public site repo GOONERS-LLC/goonersLLC under `downloads/ashenroad/` with a card in `index.html` and a page `ashenroad.html`.
 
 Repository: https://github.com/GOONERS-LLC/ashen-road (public).
 
