@@ -64,16 +64,26 @@ jobs:
           if-no-files-found: error
 
   mac:
-    name: Mac app (Apple silicon and Intel)
+    name: Mac app (${{ matrix.label }})
     needs: validate
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: apple-silicon
+            runner: macos-15
+            arch: arm64
+          - label: intel
+            runner: macos-15-intel
+            arch: x86_64
     steps:
       - uses: actions/checkout@v4
       - name: Install project generator
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Build universal Mac Catalyst app
+      - name: Build Mac Catalyst app on this Mac
         run: >
           xcodebuild build
           -project AshenRoad.xcodeproj
@@ -81,37 +91,22 @@ jobs:
           -configuration Release
           -destination 'generic/platform=macOS,variant=Mac Catalyst'
           -derivedDataPath build
-          ARCHS="arm64 x86_64"
+          ARCHS=${{ matrix.arch }}
           ONLY_ACTIVE_ARCH=NO
           CODE_SIGNING_ALLOWED=NO
-      - name: Package Apple silicon, Intel, and universal builds
+      - name: Sign, check, and zip
         shell: bash
         run: |
           set -euo pipefail
-          SRC="build/Build/Products/Release-maccatalyst/Ashen Road.app"
-          lipo -info "$SRC/Contents/MacOS/Ashen Road"
+          APP="build/Build/Products/Release-maccatalyst/Ashen Road.app"
+          lipo -info "$APP/Contents/MacOS/Ashen Road"
+          codesign --force --deep --sign - "$APP"
           mkdir -p dist
-          package() {
-            local label="$1" arch="$2"
-            local dir="pkg-$label"
-            rm -rf "$dir" && mkdir -p "$dir"
-            cp -R "$SRC" "$dir/"
-            local bin="$dir/Ashen Road.app/Contents/MacOS/Ashen Road"
-            if [ "$arch" != "universal" ]; then
-              lipo "$bin" -thin "$arch" -output "$bin.thin"
-              mv "$bin.thin" "$bin"
-            fi
-            lipo -info "$bin"
-            codesign --force --deep --sign - "$dir/Ashen Road.app"
-            ditto -c -k --keepParent "$dir/Ashen Road.app" "dist/AshenRoad-${APP_VERSION}-mac-${label}.zip"
-          }
-          package apple-silicon arm64
-          package intel x86_64
-          package universal universal
+          ditto -c -k --keepParent "$APP" "dist/AshenRoad-${APP_VERSION}-mac-${{ matrix.label }}.zip"
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
-          name: AshenRoad-mac
+          name: AshenRoad-mac-${{ matrix.label }}
           path: dist/*.zip
           if-no-files-found: error
 
