@@ -2,12 +2,27 @@ import SwiftUI
 import UIKit
 
 struct AdventureView: View {
-    @State private var state = GameState()
-    @State private var sceneID = "wake"
+    @State private var state: GameState
+    @State private var sceneID: String
     @State private var showSettings = false
     @AppStorage("reduceMotionOverride") private var reduceMotionOverride = false
     @AppStorage("largeText") private var largeText = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private let exitAction: () -> Void
+
+    init(startFresh: Bool = false, exitAction: @escaping () -> Void = {}) {
+        self.exitAction = exitAction
+        let defaults = JourneyPersistence.defaults
+        if startFresh {
+            _state = State(initialValue: GameState())
+            _sceneID = State(initialValue: "wake")
+        } else {
+            let resolve = defaults.object(forKey: "savedResolve") == nil ? 3 : defaults.integer(forKey: "savedResolve")
+            let supplies = defaults.object(forKey: "savedSupplies") == nil ? 2 : defaults.integer(forKey: "savedSupplies")
+            _state = State(initialValue: GameState(resolve: resolve, supplies: supplies, renown: defaults.integer(forKey: "savedRenown"), visited: ["wake"], history: defaults.stringArray(forKey: "savedHistory") ?? []))
+            _sceneID = State(initialValue: defaults.string(forKey: "savedSceneID") ?? "wake")
+        }
+    }
 
     private var scene: Scene { Story.scenes[sceneID] ?? Story.scenes["wake"]! }
     private var reduceMotion: Bool { systemReduceMotion || reduceMotionOverride }
@@ -32,6 +47,10 @@ struct AdventureView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: exitAction) { Image(systemName: "arrow.left") }
+                        .accessibilityLabel("Return to main menu")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
                         Image(systemName: "textformat.size")
@@ -40,7 +59,7 @@ struct AdventureView: View {
                     .accessibilityHint("Change text size and motion settings")
                 }
             }
-            .sheet(isPresented: $showSettings) { SettingsView(largeText: $largeText, reduceMotion: $reduceMotionOverride) }
+            .sheet(isPresented: $showSettings) { SettingsView() }
         }
         .tint(.gold)
         .preferredColorScheme(.dark)
@@ -152,12 +171,24 @@ struct AdventureView: View {
         state.history.append(sceneID)
         choice.consequence(&state)
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { sceneID = choice.destination }
+        save()
         UIAccessibility.post(notification: .screenChanged, argument: scene.title)
     }
 
     private func restart() {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { state = GameState(); sceneID = "wake" }
+        save()
         UIAccessibility.post(notification: .announcement, argument: "A new journey begins.")
+    }
+
+    private func save() {
+        let defaults = JourneyPersistence.defaults
+        defaults.set(sceneID, forKey: "savedSceneID")
+        defaults.set(state.resolve, forKey: "savedResolve")
+        defaults.set(state.supplies, forKey: "savedSupplies")
+        defaults.set(state.renown, forKey: "savedRenown")
+        defaults.set(state.history, forKey: "savedHistory")
+        defaults.set(true, forKey: "hasSavedJourney")
     }
 }
 
@@ -189,10 +220,10 @@ private struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-private struct SettingsView: View {
+struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @Binding var largeText: Bool
-    @Binding var reduceMotion: Bool
+    @AppStorage("largeText") private var largeText = false
+    @AppStorage("reduceMotionOverride") private var reduceMotion = false
     var body: some View {
         NavigationStack {
             Form {

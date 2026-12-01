@@ -9,7 +9,9 @@ struct SceneBackdrop: View {
     private var palette: [Color] {
         switch sceneID {
         case "river", "memory": return [.midnightBlue, .riverBlue, .steel]
-        case "lighthouse", "coastEnd": return [.storm, .indigo, .ink]
+        case "lighthouse", "tower", "flame", "coastEnd", "seaEnd": return [.storm, .indigo, .ink]
+        case "smugglers": return [.wine, .charcoal, .ink]
+        case "vault": return [.midnightBlue, .steel, .ink]
         case "homeEnd": return [.dawn, .ember, .ink]
         case "village", "stranger": return [.charcoal, .wine, .ink]
         default: return [.charcoal, .ember.opacity(0.6), .ink]

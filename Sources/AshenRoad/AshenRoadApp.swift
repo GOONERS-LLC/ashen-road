@@ -7,9 +7,9 @@ struct AshenRoadApp: App {
     var body: some Scene {
         WindowGroup {
             if largeText {
-                AdventureView().dynamicTypeSize(.accessibility3)
+                RootView().dynamicTypeSize(.accessibility3)
             } else {
-                AdventureView()
+                RootView()
             }
         }
     }
