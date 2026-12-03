@@ -10,7 +10,8 @@ extension Story {
             id: "waymark", chapter: "THE OPEN ROAD · THE WAYMARK STONE", title: "Every road at once",
             body: "The Waymark Stone is older than the empire that fell here. Someone carved every road in the country into it, and the rain has worn them into channels, so that when it pours the whole map runs with water.\n\nFrom the top you can see all of it: smoke from the Thornwood, the glitter of the Saltglass, the grey walls of Greywater, the red marsh, the hills where the barrows sleep, the black smoke of Iron Hollow, the drowned abbey on its rock. And at the end of the coast, the dead lighthouse, waiting.",
             ambience: "Rain running through carved roads", choices: [
-                Choice(title: "The lighthouse cliffs", hint: "The main road · relight the beacon when you are ready", destination: "lighthouse", journalEntry: "You turned toward the lighthouse.") { _ in },
+                Choice(title: "The lighthouse cliffs", hint: "The main road · relight the beacon when you are ready", destination: "lighthouse", requirement: Need.notFlag("act2", "The beam is lit · the council waits in the lamp room"), journalEntry: "You turned toward the lighthouse.") { _ in },
+                Choice(title: "Cape Sorrow, before the spring tide", hint: "Act II · the council in the lamp room", destination: "a2Council", requirement: Need.all(Need.flag("act2", "Light the beacon first"), Need.notFlag("act2_done", "It is over"))) { _ in },
                 Choice(title: "Greywater, the walled port", hint: "Factions, the pit, Hollin’s forge, Corwin Hale", destination: "greywater") { _ in },
                 Choice(title: "The Lantern Market", hint: "Weapons, armour, salves, and supplies", destination: "market") { _ in },
                 Choice(title: "Mirefen, the drowned parish", hint: "Red marsh stilt-town · a missing daughter and a thing in the pool", destination: "mirefen", journalEntry: "You took the causeway into Mirefen.") { _ in },
@@ -52,6 +53,7 @@ extension Story {
             id: "mfHerbalist", chapter: "MIREFEN · THE DROWNED PARISH", title: "Old Pell’s herb boat",
             body: "Pell lives in a flat-bottomed boat roofed with drying herbs. She is blind, cheerful, and knows exactly how much silver you are carrying by the sound of your walk.\n\n“Reed-weave,” she says, patting a cuirass. “Turns a knife. Floats, too, which iron will not.”",
             ambience: "Herbs rustling overhead", choices: [
+                Choice(title: "Offer to read Pell’s recipe book", hint: "She cannot read it any more", destination: "scholarPell", requirement: Need.all(Need.origin("scholar", "Hedge-scholar"), Need.notFlag("pell_recipe", "You read her the page"))) { _ in },
                 Shop.buy("Reed-weave cuirass", returnTo: "mfHerbalist"),
                 Shop.buy("Pell’s bitterroot charm", returnTo: "mfHerbalist"),
                 Shop.salves(2, price: 3, returnTo: "mfHerbalist"),
@@ -94,6 +96,7 @@ extension Story {
             id: "dunes", chapter: "THE SALTGLASS · DESERT OF FUSED SAND", title: "The glass caravanserai",
             body: "The last war of the old empire ended here, with fire. The sand melted and set into glass, and three hundred years of wind have scoured it into ridges that sing when the sun comes up.\n\nThe caravanserai is a ring of mud walls around a well. Camels, salt sledges, a fire-mage’s ruined watchtower on the horizon, and a nomad trader who has seen you before, he says, in a dream.",
             ambience: "Glass ridges humming in the heat", choices: [
+                Choice(title: "Watch the shell game by the well", hint: "The drovers are losing their wages", destination: "cutShells", requirement: Need.all(Need.origin("cutpurse", "Cutpurse"), Need.notFlag("shells_done", "The shell man has gone"))) { _ in },
                 Choice(title: "Caravan master Sefa Imrah", hint: "She is hiring guards", destination: "dnCaravan") { _ in },
                 Choice(title: "The nomad trader’s tent", hint: "Desert steel, glassweave, wraps", destination: "dnNomads") { _ in },
                 Choice(title: "The Temple of the Hours", hint: "A sun-dial temple half buried in glass", destination: "dnTemple") { _ in },
@@ -143,6 +146,7 @@ extension Story {
             id: "dnTemple", chapter: "THE SALTGLASS · DESERT OF FUSED SAND", title: "The Temple of the Hours",
             body: "Only the top of the temple shows above the glass: a great stone sun-dial, its gnomon snapped. Below it, a sealed door with twelve bronze hour-marks, and on the threshold, the dried bodies of people who guessed the wrong hour.\n\nThe empire’s fire fell at a particular hour. The door wants that hour.",
             ambience: "Hot stone ticking", choices: [
+                Choice(title: "Read the inscription around the dial", hint: "Old imperial script", destination: "scholarHours", requirement: Need.all(Need.origin("scholar", "Hedge-scholar"), Need.notFlag("temple_opened", "The temple is already open"))) { _ in },
                 Choice(title: "Set the dial to the hour the fire fell", hint: "Work it out from the shadows burned into the glass", destination: "dnSanctum", requirement: Need.notFlag("temple_opened", "The temple is already open"), check: StatCheck(.wits, 5), journalEntry: "You set the Temple of the Hours to the hour of the fire, and it opened.") { s in s.mark("temple_opened"); s.gainXP(8) },
                 Choice(title: "Force the door with a sledge beam", hint: "It gives, but the threshold trap catches you (lose 3 health)", destination: "dnSanctum", requirement: Need.notFlag("temple_opened", "The temple is already open"), check: StatCheck(.might, 6), journalEntry: "You smashed your way into the Temple of the Hours.") { s in s.mark("temple_opened"); s.hurt(3); s.gainXP(6) },
                 Choice(title: "Ask the hermit about the hour", hint: "Needs the hermit’s trust", destination: "dnSanctum", requirement: { s in
@@ -183,6 +187,7 @@ extension Story {
                 Choice(title: "The charcoal-burners’ village", hint: "Smoke, and trouble on the road", destination: "twBurners") { _ in },
                 Choice(title: "The Briar Mother", hint: "The talking thicket to the north", destination: "twBriar") { _ in },
                 Choice(title: "The white hart’s glade", hint: "Where the hart was last seen", destination: "twGlade", requirement: Need.flag("q_hart", "Kesh knows where the hart walks")) { _ in },
+                Choice(title: "Kesh wants to track the hounds", hint: "Her personal quest · Where the Hounds Run", destination: "keshTrail", requirement: Need.all(Need.loyal("Kesh", 0), Need.noneOf(["kesh_den_burned", "kesh_followed"], "Kesh has her answer"))) { $0.mark("kesh_hunt") },
                 Choice(title: "Return to the Waymark Stone", hint: "Leave the Thornwood", destination: "waymark") { _ in }
             ]),
         StoryScene(
@@ -194,7 +199,7 @@ extension Story {
                 Choice(title: "Ask Kesh to travel with you", hint: "Needs the hart business settled · Kesh joins · +1 damage and +1 guard", destination: "twLodge", requirement: { s in
                     if s.travelsWith("Kesh") { return "Kesh already travels with you" }
                     return s.has("hart_slain") || s.has("hart_spared") ? nil : "Settle the white hart first"
-                }, check: StatCheck(.presence, 5), journalEntry: "Kesh of the Thornwood joined you on the road.") { s in s.recruit("Kesh") },
+                }, check: StatCheck(.presence, 5), journalEntry: "Kesh of the Thornwood joined you on the road.") { s in s.recruit("Kesh"); s.bond("Kesh", s.has("hart_slain") ? 2 : 0) },
                 Choice(title: "Buy smoked venison", hint: "3 silver for 2 supplies", destination: "twLodge", requirement: Need.silver(3)) { s in s.silver -= 3; s.supplies += 2 },
                 Choice(title: "Back to the clearing", hint: "Leave the lodge", destination: "thornwood") { _ in }
             ]),
@@ -202,8 +207,9 @@ extension Story {
             id: "twGlade", chapter: "THE THORNWOOD", title: "The white hart",
             body: "It is standing in a glade where the briars bend away from it, white as frost, antlers like a crown of bare branches. It sees you. It does not run. Up close it is not quite a deer; its eyes are too knowing and its breath smells of rain.\n\nKesh’s arrow is in your quiver. The lodge is hungry.",
             ambience: "Breath steaming in a silent glade", choices: [
+                Choice(title: "Feel for the oath on the hart", hint: "Something bound it to this wood", destination: "oathHart", requirement: Need.all(Need.origin("oathspeaker", "Oathspeaker"), Need.noneOf(["hart_slain", "hart_spared"], "The hart is gone"))) { _ in },
                 Choice(title: "Hunt the hart", hint: "Fight it · the lodge eats, the wood remembers", destination: "hartBattle", requirement: Need.noneOf(["hart_slain", "hart_spared"], "The hart is gone"), journalEntry: "You raised your weapon against the white hart.") { _ in },
-                Choice(title: "Lower your weapon", hint: "Spare the hart · it leaves a blessing", destination: "twLodge", requirement: Need.noneOf(["hart_slain", "hart_spared"], "The hart is gone"), journalEntry: "You spared the white hart. It touched your brow with its nose and left a single white hair.") { s in s.mark("hart_spared"); s.acquire("Hart’s blessing"); s.maxHealth += 3; s.heal(3); s.renown += 2; s.gainXP(8) },
+                Choice(title: "Lower your weapon", hint: "Spare the hart · it leaves a blessing", destination: "twLodge", requirement: Need.noneOf(["hart_slain", "hart_spared"], "The hart is gone"), journalEntry: "You spared the white hart. It touched your brow with its nose and left a single white hair.") { s in s.mark("hart_spared"); s.bond("Kesh", -1); s.acquire("Hart’s blessing"); s.maxHealth += 3; s.heal(3); s.renown += 2; s.gainXP(8) },
                 Choice(title: "Back to the clearing", hint: "Leave the glade", destination: "thornwood") { _ in }
             ]),
         StoryScene(id: "hartBattle", chapter: "ENCOUNTER · THE WHITE HART’S GLADE", title: "The white hart", body: "It lowers its crown of antlers. The briars around the glade lean in, as if to watch.", ambience: "Hooves on frozen ground", choices: []),
@@ -219,6 +225,7 @@ extension Story {
             id: "twDeserters", chapter: "THE THORNWOOD", title: "The deserters’ camp",
             body: "Seven of them, in ragged grey, around a fire too small for seven. Their sergeant is a boy of twenty with a Warden’s sword he clearly does not know how to use. “We ran when they told us to burn the docks,” he says. “Now we steal bread. That is the whole story.”",
             ambience: "A small fire spitting in the damp", choices: [
+                Choice(title: "Your old company’s knots", hint: "Four of them were Cinder Company", destination: "sellDeserters", requirement: Need.all(Need.origin("sellsword", "Sellsword"), Need.noneOf(["deserters_drilled", "deserters_sold"], "You have dealt with them"))) { _ in },
                 Choice(title: "Persuade them to work the mounds for their bread", hint: "The burners get guards; the deserters get a home", destination: "twBurners", check: StatCheck(.presence, 5), journalEntry: "You talked the deserters into joining the charcoal-burners.") { s in s.mark("burners_saved"); s.renown += 3; s.gainXP(10) },
                 Choice(title: "Send them to the Ash Union in Greywater", hint: "Needs the Union’s favour · they will be taken in", destination: "twBurners", requirement: Need.flag("sided_union", "Requires the Ash Union’s favour"), journalEntry: "You sent the deserters to Marrow Tuck’s Union.") { s in s.mark("burners_saved"); s.renown += 2; s.gainXP(8) },
                 Choice(title: "Give them your supplies", hint: "Spend 2 supplies · they stop raiding, for now", destination: "twBurners", requirement: Need.supplies(2), journalEntry: "You fed the deserters and they left the burners alone.") { s in s.supplies -= 2; s.mark("burners_saved"); s.renown += 1; s.gainXP(6) },
@@ -275,6 +282,7 @@ extension Story {
             id: "brHall", chapter: "THE HIGHMOOR BARROWS", title: "The hall of shields",
             body: "A long hall lined with rotted shields, and at the far end, a dead man in good mail, slumped against the wall, a sack of grave-gold beside him. A grave-robber who got this far. The floor between you and him is laid in stones of two colours, and you can see the slits in the walls.\n\nBeyond the robber, a gate of bones.",
             ambience: "Dust sifting from the roof", choices: [
+                Choice(title: "Look closer at the shields", hint: "One row carries a mark you know", destination: "sellShields", requirement: Need.origin("sellsword", "Sellsword")) { _ in },
                 Choice(title: "Cross the stones without triggering the slits", hint: "Take the robber’s mail and gold (12 silver)", destination: "brBoneGate", requirement: Need.notFlag("hall_looted", "Nothing left to take"), check: StatCheck(.finesse, 5), journalEntry: "You crossed the hall of shields untouched and took the dead robber’s mail.") { s in s.acquire("Barrow-raider’s mail"); s.silver += 12; s.mark("hall_looted"); s.gainXP(6) },
                 Choice(title: "Raise a shield and walk through the darts", hint: "Take the mail and gold · lose 3 health", destination: "brBoneGate", requirement: Need.notFlag("hall_looted", "Nothing left to take"), check: StatCheck(.might, 5), journalEntry: "You walked through the darts under a dead man’s shield.") { s in s.acquire("Barrow-raider’s mail"); s.silver += 12; s.mark("hall_looted"); s.hurt(3); s.gainXP(6) },
                 Choice(title: "Edge along the wall to the bone gate", hint: "Leave the robber and his gold", destination: "brBoneGate") { _ in }
@@ -293,6 +301,7 @@ extension Story {
             id: "brThrone", chapter: "THE HIGHMOOR BARROWS", title: "The King-Under-Turf",
             body: "He sits on a throne of turf and iron, enormous, armoured, crowned, and very much awake. Around him, in the dark, his army stands in rows, waiting for an order they have waited three thousand years to hear.\n\n“The bells are silent,” the king says. “So the dark has come again, as it came in my day. I will march out and drive it back, as I did then. Will you carry my crown before me, living one? Or will you stand in my way?”",
             ambience: "An army breathing that does not breathe", choices: [
+                Choice(title: "Listen to the oath in the air", hint: "An oathspeaker can end it, or change it", destination: "oathKing", requirement: Need.origin("oathspeaker", "Oathspeaker")) { _ in },
                 Choice(title: "Kneel and take up his crown", hint: "Become herald of the Turf · his dead will follow the beacon", destination: "brAfter", journalEntry: "You knelt to the King-Under-Turf and took his crown.") { s in s.mark("crown_herald"); s.acquire("Crown of the Turf"); s.gainXP(12) },
                 Choice(title: "Sing him back to sleep", hint: "Needs the rite · he gives you his burial mail and rests", destination: "brAfter", requirement: Need.flag("knows_rites", "Learn the barrow rite"), check: StatCheck(.wits, 6), journalEntry: "You sang the King-Under-Turf back to sleep. He gave you his mail.") { s in s.mark("barrow_rested"); s.acquire("Barrow-king’s mail"); s.renown += 3; s.gainXP(15) },
                 Choice(title: "Stand in his way", hint: "Fight the King-Under-Turf", destination: "barrowKingBattle", journalEntry: "You drew steel on the King-Under-Turf.") { _ in }
@@ -323,6 +332,7 @@ extension Story {
             id: "ihMiners", chapter: "IRON HOLLOW", title: "Abel Rook",
             body: "Abel Rook is short and broad and coughs black. Twelve men are trapped in the deep shaft behind a fall, he says, and Dask will not dig them out, because the Slag Engine is down there, his iron automaton, and it is worth more than they are.\n\n“We down tools at dawn,” Rook says. “All of us. Unless someone gets those twelve out first, Dask will break us one at a time.”",
             ambience: "Coughing in a cold hall", choices: [
+                Choice(title: "Offer to witness an oath", hint: "Rook’s men do not trust each other", destination: "oathCompact", requirement: Need.all(Need.origin("oathspeaker", "Oathspeaker"), Need.notFlag("miners_compact", "The compact is sworn"))) { _ in },
                 Choice(title: "Promise to get the twelve out", hint: "Begin The Hollow Strike · go down the deep shaft", destination: "ironHollow", requirement: Need.noneOf(["q_strike"], "You have already promised"), journalEntry: "You promised Abel Rook you would bring up the twelve.") { s in s.mark("q_strike") },
                 Choice(title: "Rally the whole town to strike tonight", hint: "Needs the twelve rescued · end Dask’s hold", destination: "ihUprising", requirement: { s in
                     if s.has("miners_free") || s.has("sided_dask") { return "The strike is settled" }
@@ -334,6 +344,7 @@ extension Story {
             id: "ihLord", chapter: "IRON HOLLOW", title: "Corvane Dask",
             body: "Dask is thin and polite and serves you tea in a cup so fine you can see the light through it. “The miners are planning to strike,” he says. “I would like to know the names of the men organising it. I pay well. I also remember people who do not help me.”",
             ambience: "A clock ticking in a quiet room", choices: [
+                Choice(title: "Read the contract he has drawn up", hint: "He has written your name in", destination: "sellDask", requirement: Need.all(Need.origin("sellsword", "Sellsword"), Need.noneOf(["dask_crossed", "dask_contract", "dask_refused"], "You have answered Dask"))) { _ in },
                 Choice(title: "Sell him Abel Rook’s name", hint: "Gain 20 silver and Dask’s favour · the strike is broken", destination: "ironHollow", requirement: Need.noneOf(["miners_free", "sided_dask"], "The strike is settled"), journalEntry: "You sold Corvane Dask the name of Abel Rook.") { s in s.silver += 20; s.mark("sided_dask"); s.mark("q_strike"); s.renown = max(0, s.renown - 3); s.inventory.append("Dask’s writ") },
                 Choice(title: "Tell him the strike is coming and he will lose", hint: "Gain 1 resolve", destination: "ironHollow", requirement: Need.notFlag("dask_warned", "He has heard you")) { s in s.resolve += 1; s.mark("dask_warned"); s.mark("q_strike") },
                 Choice(title: "Leave his tea untouched", hint: "Back to the square", destination: "ironHollow") { _ in }
@@ -342,6 +353,7 @@ extension Story {
             id: "ihForge", chapter: "IRON HOLLOW", title: "The Dask foundry",
             body: "The foundry makes the best heavy iron on the coast and sells it to anybody who can pay, Dask’s enemies included. The foreman does not look up from the pour.",
             ambience: "Molten iron hissing", choices: [
+                Choice(title: "Look at the ledger chained to the desk", hint: "The padlock is a cheap one", destination: "cutDebtBook", requirement: Need.all(Need.origin("cutpurse", "Cutpurse"), Need.noneOf(["debts_burned", "debts_sold"], "The book is gone"))) { _ in },
                 Shop.buy("Miner’s maul", returnTo: "ihForge"),
                 Shop.buy("Deep-forged plate", returnTo: "ihForge"),
                 Shop.supplies(2, price: 3, returnTo: "ihForge"),
@@ -372,6 +384,7 @@ extension Story {
             body: "The abbey stands on a rock off the coast, reached by a causeway that floods twice a day. The sea took its lower half in a single night during the Quiet: the crypts, the lower nave, the abbess, and her book.\n\nFour sisters remain. They ring no bells. Instead they sing, at every hour, very softly, and on still nights something under the water sings back.",
             ambience: "Waves on the causeway", choices: [
                 Choice(title: "The cloister", hint: "Sister Maud and the surviving sisters", destination: "abCloister") { _ in },
+                Choice(title: "The dry archive", hint: "Books in the old hand that the sisters cannot read", destination: "scholarArchive", requirement: Need.all(Need.origin("scholar", "Hedge-scholar"), Need.notFlag("archive_read", "You have read what is there"))) { $0.mark("archive_read") },
                 Choice(title: "The flooded nave", hint: "The way down to the crypt · something sings there", destination: "abNave", requirement: Need.flag("q_psalter", "Speak to Sister Maud first")) { _ in },
                 Choice(title: "Return to the Waymark Stone", hint: "Cross the causeway before the tide", destination: "waymark") { _ in }
             ]),

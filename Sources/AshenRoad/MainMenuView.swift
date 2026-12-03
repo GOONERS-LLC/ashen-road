@@ -81,6 +81,7 @@ struct MainMenuView: View {
     let onLongRoad: () -> Void
     @State private var showCodex = false
     @State private var showSettings = false
+    @State private var showEndings = false
 
     var body: some View {
         ZStack {
@@ -105,7 +106,7 @@ struct MainMenuView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Ashen Road")
 
-                    Text("A dark-fantasy tale of promises, lost roads, and the last light on the coast.")
+                    Text("Eighty nights ago every bell on the coast went mute, and the lighthouse went dark.")
                         .font(.body.leading(.loose))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.mist)
@@ -118,12 +119,13 @@ struct MainMenuView: View {
                         }
                         MenuButton(title: hasSavedJourney ? "Begin new journey" : "Begin journey", subtitle: "Choose who you were, then walk the Cinder Road", icon: "flame.fill", prominent: !hasSavedJourney, action: onNewJourney)
                         MenuButton(title: "The Long Road", subtitle: "An endless local expedition with persistent leagues", icon: "infinity", action: onLongRoad)
+                        MenuButton(title: "Endings", subtitle: "Every ending you have reached, across all journeys", icon: "flag.checkered") { showEndings = true }
                         MenuButton(title: "World codex", subtitle: "People, places, and discoveries", icon: "book.closed.fill") { showCodex = true }
                         MenuButton(title: "Reading settings", subtitle: "Text size and motion", icon: "textformat.size") { showSettings = true }
                     }
-                    .frame(maxWidth: 440)
+                    .frame(maxWidth: 320)
 
-                    Text("Version 0.4 · Original story RPG")
+                    Text("Version 0.5 · Original story RPG")
                         .font(.caption)
                         .foregroundStyle(.mist.opacity(0.72))
                     Spacer(minLength: 30)
@@ -134,6 +136,56 @@ struct MainMenuView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showCodex) { CodexView { showCodex = false } }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showEndings) { EndingsGalleryView() }
+    }
+}
+
+/// Every ending, with the ones you have reached named and the rest hidden.
+struct EndingsGalleryView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let seen = JourneyPersistence.endingsSeen
+
+    var body: some View {
+        let all = Story.endingIDs
+        let found = all.filter(seen.contains).count
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    ZStack {
+                        Circle().stroke(Color.mist.opacity(0.25), lineWidth: 6)
+                        Circle().trim(from: 0, to: CGFloat(found) / CGFloat(max(1, all.count)))
+                            .stroke(Color.gold, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Text("\(found) / \(all.count)").font(.system(.title2, design: .serif)).foregroundStyle(.cream)
+                    }
+                    .frame(width: 120, height: 120)
+                    .padding(.bottom, 8)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(found) of \(all.count) endings reached")
+                    ForEach(all, id: \.self) { id in
+                        let scene = Story.scenes[id]
+                        let known = seen.contains(id)
+                        HStack(spacing: 14) {
+                            Circle().fill(known ? Color.gold : Color.mist.opacity(0.25)).frame(width: 24, height: 24)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(known ? (scene?.title ?? id) : "?").font(.headline).foregroundStyle(.cream)
+                                Text(known ? String((scene?.body ?? "").prefix(110)) + "…" : "Undiscovered")
+                                    .font(.subheadline).italic(!known).foregroundStyle(.mist)
+                            }
+                            Spacer()
+                        }
+                        .padding(14)
+                        .background(Color.ink.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(20)
+            }
+            .background(Color.panel.ignoresSafeArea())
+            .navigationTitle("Endings")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -146,17 +198,10 @@ private struct MenuButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
-                Image(systemName: icon).font(.title3).frame(width: 26)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.subheadline).opacity(0.8)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(title)
+                .font(.title3)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
         }
         .buttonStyle(MenuButtonStyle(prominent: prominent))
         .accessibilityHint(subtitle)
@@ -168,8 +213,8 @@ private struct MenuButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(prominent ? Color.ink : Color.cream)
-            .background(prominent ? Color.gold : Color.panel.opacity(0.88), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.gold.opacity(prominent ? 0 : 0.35), lineWidth: 1))
+            .background(prominent ? Color.gold : Color.ink.opacity(0.9), in: Capsule())
+            .overlay(Capsule().stroke(Color.gold.opacity(prominent ? 0 : 0.3), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
     }
 }
@@ -177,18 +222,20 @@ private struct MenuButtonStyle: ButtonStyle {
 struct CodexView: View {
     let dismissAction: () -> Void
     private let entries = [
-        ("The Cinder Road", "A dead imperial road where ash gathers in drifts, even during rain."),
-        ("The River Vey", "It carries memory, not water alone. Ferrymen ask for truth before coin."),
-        ("The Hollow of Names", "A quarry where the lost are remembered by paper tags and a spoken name can still open a path."),
-        ("The Reed-Walker", "A masked guide of the southern marshes who carries a compass that points toward need."),
-        ("The Red-Sailed Crew", "Smugglers who keep refugees warm with fuel meant for the coast."),
-        ("The Lighthouse", "The coast's final beacon. Its lens can guide ships—or people."),
-        ("The Quiet", "The name survivors give to the night every bell stopped answering."),
+        ("The Quiet", "Eighty nights ago every bell on the Ashen coast went mute and the Cape Sorrow light went dark. The bells still swing. Nothing comes out."),
+        ("Cinder hounds", "Grey dogs the size of calves, with embers in their coats. They came out of the ash flats the night of the Quiet. Lamplight draws them; water stops them."),
+        ("The Cinder Road", "A dead imperial road across the ash flats, from Emberwick to the coast."),
+        ("Emberwick", "The last village before the river. Every window is painted black. Bram Hesk keeps the inn, the Black Shutter."),
+        ("The River Vey", "Fast, brown, and the only thing between the flats and the coast. Emberwick burned its own bridge to keep the hounds out."),
+        ("Nessa", "Ysolde Marr’s apprentice for six years, sent away a month before the Quiet. She rings a mute bell every hour."),
+        ("The Red-Sailed Crew", "Captain Iven’s smugglers, who steal Greywater lamp oil to keep the sea-cave families warm."),
+        ("Cape Sorrow", "The lighthouse above the Teeth, the reef that has broken more ships than anyone has counted. Dark since the Quiet."),
+        ("Ysolde Marr", "Keeper of Cape Sorrow for thirty years. She ordered a new bell nine days before the Quiet, then locked herself in the lamp room."),
         ("Greywater", "A walled port that never went dark. Its lamps burn on oil the Tithe Wardens collect and the Ash Union steals."),
         ("The Tithe Wardens", "Grey-cloaked keepers of Greywater’s oil. They believe the Quiet only takes the unfaithful, and they decide who is faithful."),
         ("The Ash Union", "Dockers and burned-out families led by Marrow Tuck. They steal tithe oil to keep their children warm."),
         ("The Pit", "A fighting ring under the Greywater fish market, the one place Wardens and dockers bet side by side."),
-        ("The Bellwright", "Rumour of a figure in a coat of bell-tongues who carries away the voices of every bell on the coast."),
+        ("The Bellwright", "What the coast has started calling whoever silenced the bells. Nobody who has climbed Cape Sorrow since has come down to say."),
         ("Attributes", "Might, Finesse, Wits, and Presence. Some choices need an attribute at a certain level. Locked choices always show what they need."),
         ("The Waymark Stone", "A standing stone above the coast road with every road in the country carved into it. From here you can travel anywhere."),
         ("Mirefen", "A stilt-town in the red marsh with nets that come up too full. Every seven years, it pays for them."),
@@ -263,7 +310,41 @@ enum JourneyPersistence {
         return (s, scene)
     }
 
+    // MARK: Checkpoints for Try again and Rewind
+
+    struct Checkpoint: Codable, Identifiable {
+        var id = UUID()
+        var sceneID: String
+        var state: GameState
+        var savedAt = Date()
+        var title: String { Story.scenes[sceneID]?.title ?? "Unknown road" }
+    }
+
+    private static let checkpointKey = "journeyCheckpointsV1"
+    static let checkpointLimit = 15
+
+    static func loadCheckpoints() -> [Checkpoint] {
+        guard let data = defaults.data(forKey: checkpointKey),
+              let list = try? JSONDecoder().decode([Checkpoint].self, from: data) else { return [] }
+        return list.filter { Story.scenes[$0.sceneID] != nil }
+    }
+
+    static func saveCheckpoints(_ list: [Checkpoint]) {
+        if let data = try? JSONEncoder().encode(Array(list.suffix(checkpointLimit))) { defaults.set(data, forKey: checkpointKey) }
+    }
+
+    // MARK: Endings seen, kept across journeys
+
+    private static let endingsKey = "endingsSeenV1"
+    static var endingsSeen: Set<String> { Set(defaults.stringArray(forKey: endingsKey) ?? []) }
+    static func recordEnding(_ id: String) {
+        var seen = endingsSeen
+        seen.insert(id)
+        defaults.set(Array(seen), forKey: endingsKey)
+    }
+
     static func clear() {
+        defaults.removeObject(forKey: checkpointKey)
         [saveKey, sceneKey, "savedHealth", "savedResolve", "savedSupplies", "savedSilver", "savedRenown", "savedWeapon", "savedWeaponPower", "savedArmor", "savedArmorValue", "savedInventory", "savedCompanion", "savedHistory", "savedChoiceLog", "savedAchievements", "savedAt"].forEach { defaults.removeObject(forKey: $0) }
     }
 }

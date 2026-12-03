@@ -84,6 +84,80 @@ enum Need {
         }
     }
     static func origin(_ origin: String, _ label: String) -> (GameState) -> String? { { $0.origin == origin ? nil : "\(label) origin only" } }
+    static func rep(_ faction: Faction, _ n: Int) -> (GameState) -> String? { { $0.rep(faction) >= n ? nil : "Need \(faction.label) standing \(n) · you have \($0.rep(faction))" } }
+    static func loyal(_ name: String, _ n: Int) -> (GameState) -> String? {
+        { s in
+            guard s.travelsWith(name) else { return "\(name) must travel with you" }
+            return s.loyalty(name) >= n ? nil : "\(name) does not trust you enough"
+        }
+    }
+    /// Combine several requirements; the first failing one is shown.
+    static func all(_ needs: ((GameState) -> String?)...) -> (GameState) -> String? {
+        { s in
+            for need in needs { if let reason = need(s) { return reason } }
+            return nil
+        }
+    }
+}
+
+enum Faction: String, CaseIterable, Identifiable {
+    case wardens, union, crew, abbey
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .wardens: return "Tithe Wardens"
+        case .union: return "Ash Union"
+        case .crew: return "Red-sailed crew"
+        case .abbey: return "Undertow abbey"
+        }
+    }
+
+    /// Standing earned by deeds already recorded as flags.
+    func base(_ s: GameState) -> Int {
+        var n = 0
+        switch self {
+        case .wardens:
+            if s.has("sided_wardens") { n += 3 }
+            if s.has("sided_union") { n -= 3 }
+            if s.has("both_cheated") { n -= 1 }
+            if s.has("warden_suspicious") { n -= 1 }
+            if s.has("tithe_quest") { n += 1 }
+        case .union:
+            if s.has("sided_union") { n += 3 }
+            if s.has("sided_wardens") { n -= 3 }
+            if s.has("both_cheated") { n -= 1 }
+            if s.has("docks_worked") { n += 1 }
+            if s.has("cellar_shared") { n += 1 }
+        case .crew:
+            if s.has("iven_ally") { n += 3 }
+            if s.has("iven_sworn") { n += 2 }
+            if s.has("iven_distant") { n += 1 }
+            if s.has("caves_fed") { n += 1 }
+        case .abbey:
+            if s.has("psalter_kept") { n += 3 }
+            if s.has("psalter_burned") { n -= 3 }
+            if s.has("hymn_copied") { n += 1 }
+            if s.has("knows_lullaby") { n += 1 }
+        }
+        return n
+    }
+}
+
+/// Companions can walk away if you keep acting against what they care about.
+enum CompanionBook {
+    static func departures(_ s: inout GameState) -> String? {
+        for name in s.companions where s.loyalty(name) <= -3 {
+            s.companions.removeAll { $0 == name }
+            s.mark("\(name.lowercased())_left")
+            switch name {
+            case "Nessa": return "Nessa stops at the next fork and does not follow you. “She sent me away to keep me from people like this,” she says. “I see that now.”"
+            case "Corwin": return "Corwin Hale counts out your silver on a fence post, every coin you paid him, and walks back toward Greywater without a word."
+            case "Kesh": return "Kesh unstrings her bow, which is how the Thornwood says goodbye. She is gone before you can answer."
+            default: return "\(name) leaves you."
+            }
+        }
+        return nil
+    }
 }
 
 struct StoryScene {
@@ -122,8 +196,35 @@ struct GameState: Codable {
     var victories = 0
     var checksPassed = 0
     var origin: String? = nil
+    // Added in 0.5. Optional so saves from 0.4 still decode.
+    var loyaltyMap: [String: Int]? = nil
+    var repShift: [String: Int]? = nil
+    var nightsCount: Int? = nil
 
     var companion: String? { companions.first }
+
+    // MARK: Companions' loyalty
+    func loyalty(_ name: String) -> Int { loyaltyMap?[name] ?? 0 }
+    mutating func bond(_ name: String, _ n: Int) {
+        var map = loyaltyMap ?? [:]
+        map[name, default: 0] += n
+        loyaltyMap = map
+    }
+
+    // MARK: Faction standing
+    /// Standing is mostly worked out from what you did (flags), plus direct shifts.
+    func rep(_ faction: Faction) -> Int { faction.base(self) + (repShift?[faction.rawValue] ?? 0) }
+    mutating func shiftRep(_ faction: Faction, _ n: Int) {
+        var map = repShift ?? [:]
+        map[faction.rawValue, default: 0] += n
+        repShift = map
+    }
+
+    // MARK: The hounds' clock
+    var nights: Int { nightsCount ?? 0 }
+    /// 0 at the start, rising by one every 8 nights, capped at 3.
+    var houndThreat: Int { min(3, nights / 8) }
+    mutating func passNight() { nightsCount = nights + 1 }
     var xpToNext: Int { 8 + level * 6 }
 
     var weaponGear: Gear { GearBook.find(weapon) ?? GearBook.fallbackWeapon }
@@ -275,6 +376,10 @@ enum QuestBook {
         Quest(id: "burners", title: "Smoke over the Burners", detail: "Deserters are raiding the charcoal-burners of Thornwood.", startFlags: ["q_burners"], doneFlags: ["burners_saved", "burners_fought"]),
         Quest(id: "barrow", title: "The King-Under-Turf", detail: "Something in the Highmoor barrows is waking. The old warden cannot hold it.", startFlags: ["q_barrow"], doneFlags: ["barrow_slain", "crown_herald", "barrow_rested"]),
         Quest(id: "strike", title: "The Hollow Strike", detail: "Iron Hollow’s miners plan to down tools against Corvane Dask.", startFlags: ["q_strike"], doneFlags: ["miners_free", "sided_dask"]),
+        Quest(id: "waking", title: "The Waking", detail: "The beam is lit and the sleeper under the Teeth is stirring. Find the hymn, a bell to sing it, and enough people to hold Cape Sorrow.", startFlags: ["act2"], doneFlags: ["act2_done"]),
+        Quest(id: "nessaQ", title: "The Apprentice’s Question", detail: "Nessa wants to ask Ysolde why she was sent away.", startFlags: ["heard_nessa"], doneFlags: ["nessa_answered", "nessa_left"]),
+        Quest(id: "corwinQ", title: "Grey Debts", detail: "Corwin Hale wants to face Warden-Captain Sand over the warehouse fire.", startFlags: ["corwin_debt"], doneFlags: ["corwin_vindicated", "corwin_duel_won", "corwin_stood_down", "corwin_left"]),
+        Quest(id: "keshQ", title: "Where the Hounds Run", detail: "Kesh wants to track the hounds to wherever they come from.", startFlags: ["kesh_hunt"], doneFlags: ["kesh_den_burned", "kesh_followed", "kesh_left"]),
         Quest(id: "psalter", title: "The Abbess’s Psalter", detail: "Sister Maud wants the drowned abbess’s book of names brought up from the crypt.", startFlags: ["q_psalter"], doneFlags: ["psalter_kept", "psalter_burned", "psalter_taken"])
     ]
 }
@@ -340,7 +445,7 @@ enum Story {
 
     static let scenes: [String: StoryScene] = {
         var all: [String: StoryScene] = [:]
-        let parts: [[StoryScene]] = [chapterOne, chapterTwo, chapterThree, greywater, finale, endings, openRoad, mirefen, dunes, thornwood, barrows, ironHollow, abbey]
+        let parts: [[StoryScene]] = [chapterOne, chapterTwo, chapterThree, greywater, forgeExtras, finale, endings, openRoad, mirefen, dunes, thornwood, barrows, ironHollow, abbey, deaths, companionQuests, originScenes, actTwo, actTwoMore, actTwoEndings, actTwoMoreEndings]
         for part in parts {
             for scene in part { all[scene.id] = scene }
         }
@@ -349,7 +454,23 @@ enum Story {
 
     static let encounters: [String: Encounter] = {
         var map: [String: Encounter] = [:]
-        for e in mainEncounters + worldEncounters { map[e.id] = e }
+        for e in mainEncounters + worldEncounters + extraEncounters + actTwoEncounters { map[e.id] = e }
         return map
     }()
+
+    /// Scenes whose chapter is EPILOGUE, for the endings gallery.
+    static var endingIDs: [String] {
+        (endings + actTwoEndings + actTwoMoreEndings).map(\.id)
+    }
+
+    /// Hound fights get harder as the nights pass.
+    static let houndFights: Set<String> = ["houndBattle", "wireWraithBattle", "denBattle", "siegeBattle", "emberBattle"]
+
+    static func encounter(_ id: String, for s: GameState) -> Encounter? {
+        guard let base = encounters[id] else { return nil }
+        guard houndFights.contains(id), s.houndThreat > 0 else { return base }
+        let t = s.houndThreat
+        let moves = base.moves.map { EnemyMove(name: $0.name, telegraph: $0.telegraph, damage: $0.damage == 0 ? 0 : $0.damage + t, kind: $0.kind) }
+        return Encounter(id: base.id, name: base.name, subtitle: "\(base.subtitle) · night \(s.nights), the packs are bolder", health: base.health + t * 3, defense: base.defense, moves: moves, rewardSilver: base.rewardSilver, rewardItem: base.rewardItem, rewardXP: base.rewardXP + t * 2, victoryDestination: base.victoryDestination, escapeDestination: base.escapeDestination, victoryFlag: base.victoryFlag)
+    }
 }

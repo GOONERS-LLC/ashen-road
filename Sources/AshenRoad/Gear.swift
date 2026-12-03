@@ -97,7 +97,7 @@ enum GearBook {
         // Trinkets
         Gear("Hound’s throat-bell", .trinket, bonus: StatBonus(stat: .finesse, amount: 1), price: 0, "A silent bell from a cinder hound’s throat."),
         Gear("Saltback tusk", .trinket, bonus: StatBonus(stat: .might, amount: 1), price: 0, "A barnacled tusk worn on a cord. Dune folk say it gives a strong back."),
-        Gear("Wraith filament", .trinket, bonus: StatBonus(stat: .wits, amount: 1), price: 0, "A copper wire that still whispers in other people’s voices."),
+        Gear("Pack-mother’s fang", .trinket, bonus: StatBonus(stat: .wits, amount: 1), price: 0, "A yellow fang on a cord. Wren says hunters who wear one dream of where the hounds go."),
         Gear("Champion’s belt", .trinket, bonus: StatBonus(stat: .might, amount: 1), price: 0, "The Greywater pit’s prize. Everybody in Greywater knows it."),
         Gear("Pell’s bitterroot charm", .trinket, bonus: StatBonus(stat: .might, amount: 1), price: 6, "A knot of bitter root. Chew it before a fight."),
         Gear("Eel-Wife’s pearl", .trinket, bonus: StatBonus(stat: .wits, amount: 1), price: 0, "Black, cold, and the size of an eye."),

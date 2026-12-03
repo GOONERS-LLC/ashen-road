@@ -57,9 +57,13 @@ enum CombatRules {
     }
 }
 
+/// The fight screen. The enemy sits in the middle with its health and its next move.
+/// You sit at the bottom: resolve pips, health bar, guard badge, a large Strike button
+/// with two smaller arts beside it, and Brace and Flee underneath.
 struct CombatView: View {
     @Binding var state: GameState
     let encounter: Encounter
+    var intro: String? = nil
     let onEnd: (CombatOutcome, String) -> Void
 
     @State private var enemyHealth: Int
@@ -68,9 +72,10 @@ struct CombatView: View {
     @State private var round = 1
     @State private var finished = false
 
-    init(state: Binding<GameState>, encounter: Encounter, onEnd: @escaping (CombatOutcome, String) -> Void) {
+    init(state: Binding<GameState>, encounter: Encounter, intro: String? = nil, onEnd: @escaping (CombatOutcome, String) -> Void) {
         _state = state
         self.encounter = encounter
+        self.intro = intro
         self.onEnd = onEnd
         _enemyHealth = State(initialValue: encounter.health)
     }
@@ -81,60 +86,101 @@ struct CombatView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            enemyCard
-            playerStrip
+        VStack(spacing: 22) {
+            if let intro, log.isEmpty {
+                Text(intro)
+                    .font(.subheadline)
+                    .foregroundStyle(.cream.opacity(0.6))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            enemyBlock
+            combatLog
+            playerBlock
             actions
-            if !log.isEmpty { combatLog }
         }
+        .frame(maxWidth: .infinity)
     }
 
-    private var enemyCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(encounter.name).font(.system(.title3, design: .serif, weight: .bold)).foregroundStyle(.cream)
-                    Text(encounter.subtitle).font(.footnote).foregroundStyle(.mist)
-                }
-                Spacer()
-                Text("Round \(round)").font(.caption.weight(.bold)).foregroundStyle(.gold)
+    // MARK: Enemy
+
+    private var enemyBlock: some View {
+        VStack(spacing: 10) {
+            Text("ROUND \(round)").font(.caption.weight(.semibold)).tracking(2).foregroundStyle(.mist)
+            Text(encounter.name)
+                .font(.title3)
+                .foregroundStyle(.cream)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(encounter.subtitle).font(.footnote).foregroundStyle(.mist)
+            HStack(spacing: 10) {
+                badge(icon: "shield.fill", value: encounter.defense)
+                    .accessibilityLabel("Defence \(encounter.defense)")
+                ThinBar(value: Double(max(0, enemyHealth)), total: Double(encounter.health), tint: .ember, height: 5)
+                    .frame(width: 110)
+                    .accessibilityLabel("\(encounter.name) health")
+                    .accessibilityValue("\(max(0, enemyHealth)) of \(encounter.health)")
+                Text("\(max(0, enemyHealth))").font(.footnote.monospacedDigit()).foregroundStyle(.cream)
+                    .accessibilityHidden(true)
             }
-            ProgressView(value: Double(max(0, enemyHealth)), total: Double(encounter.health))
-                .tint(Color.ember)
-                .accessibilityLabel("\(encounter.name) health")
-                .accessibilityValue("\(max(0, enemyHealth)) of \(encounter.health)")
-            Text("Health \(max(0, enemyHealth)) / \(encounter.health) · Defence \(encounter.defense)")
-                .font(.caption).foregroundStyle(.mist)
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Next: \(nextMove.name)").font(.subheadline.weight(.semibold))
-                    Text(nextMove.telegraph).font(.subheadline)
-                    Text(intentHint(nextMove)).font(.caption).foregroundStyle(.mist)
-                }
-            } icon: {
-                Image(systemName: intentIcon(nextMove.kind)).foregroundStyle(.ember)
+            VStack(spacing: 4) {
+                Label(nextMove.name, systemImage: intentIcon(nextMove.kind))
+                    .font(.headline).foregroundStyle(nextMove.kind == .heavy ? Color.ember : Color.cream)
+                Text(nextMove.telegraph).font(.subheadline).foregroundStyle(.cream.opacity(0.85))
+                Text(intentHint(nextMove)).font(.caption).foregroundStyle(.mist)
             }
-            .foregroundStyle(.cream)
+            .multilineTextAlignment(.center)
+            .padding(14)
+            .frame(maxWidth: .infinity)
+            .background(Color.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.ember.opacity(nextMove.kind == .heavy ? 0.7 : 0.25), lineWidth: 1))
             .accessibilityElement(children: .combine)
+            .accessibilityLabel("Next enemy move: \(nextMove.name). \(nextMove.telegraph) \(intentHint(nextMove))")
         }
-        .padding(18)
-        .background(Color.ember.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.ember.opacity(0.45), lineWidth: 1))
     }
 
-    private var playerStrip: some View {
-        HStack(spacing: 14) {
-            Label("\(state.health)/\(state.maxHealth)", systemImage: "heart.fill")
-            Label("\(state.resolve)", systemImage: "flame.fill")
-            Label("\(state.weapon)", systemImage: "bolt.fill")
-            Label("Guard \(CombatRules.guardValue(state))", systemImage: "shield.fill")
+    private var combatLog: some View {
+        VStack(spacing: 4) {
+            ForEach(Array(log.suffix(3).enumerated()), id: \.offset) { index, line in
+                Text(line)
+                    .font(.footnote)
+                    .foregroundStyle(.cream.opacity(index == min(2, log.count - 1) ? 0.95 : 0.45))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.cream)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("You: health \(state.health) of \(state.maxHealth), resolve \(state.resolve), wielding \(state.weapon), guard \(CombatRules.guardValue(state))")
+        .accessibilityLabel(log.last ?? "The fight begins")
+    }
+
+    // MARK: Player
+
+    private var playerBlock: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                ForEach(0..<min(max(state.resolve, 1), 8), id: \.self) { i in
+                    Image(systemName: "diamond.fill")
+                        .font(.body)
+                        .foregroundStyle(i < state.resolve ? Color.gold : Color.mist.opacity(0.3))
+                }
+                if state.resolve > 8 {
+                    Text("+\(state.resolve - 8)").font(.subheadline.monospacedDigit()).foregroundStyle(.gold)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Resolve \(state.resolve)")
+            HStack(spacing: 10) {
+                ThinBar(value: Double(state.health), total: Double(state.maxHealth), tint: .ember, height: 10)
+                    .accessibilityLabel("Your health")
+                    .accessibilityValue("\(state.health) of \(state.maxHealth)")
+                badge(icon: "shield.fill", value: CombatRules.guardValue(state))
+                    .accessibilityLabel("Guard \(CombatRules.guardValue(state))")
+            }
+            Text("\(state.health) / \(state.maxHealth) · \(state.weapon)")
+                .font(.subheadline).foregroundStyle(.cream.opacity(0.85))
+                .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder private var actions: some View {
@@ -143,44 +189,82 @@ struct CombatView: View {
         let strike = CombatRules.strikeDamage(state, against: encounter)
         let ember = CombatRules.emberDamage(state)
         let flee = CombatRules.fleeThreshold(encounter)
-        VStack(spacing: 10) {
-            actionButton("Strike with \(state.weapon)", detail: "Deals \(guarded ? max(1, strike / 2) : strike) · then you take \(CombatRules.incoming(nextMove, state, braced: false))", icon: "bolt.fill") { strikeAction() }
-            actionButton("Ember art", detail: "Spend 2 resolve · deals \(guarded ? max(1, ember / 2) : ember), ignores defence · Wits adds damage", icon: "flame.fill", locked: state.resolve < 2 ? "Need 2 resolve" : nil) { emberAction() }
-            actionButton("Brace", detail: "Take \(CombatRules.incoming(nextMove, state, braced: true)) instead · recover 1 resolve", icon: "shield.lefthalf.filled") { braceAction() }
-            actionButton("Field salve", detail: "Restore 4 health · \(salves) left", icon: "cross.case.fill", locked: salves == 0 ? "No field salves" : nil) { salveAction() }
-            actionButton("Flee", detail: "Needs Finesse \(flee) · you have \(state.stat(.finesse))", icon: "figure.run", locked: state.stat(.finesse) < flee ? "Too dangerous to run · needs Finesse \(flee)" : nil) { fleeAction() }
+        let canFlee = state.stat(.finesse) >= flee
+        VStack(spacing: 18) {
+            HStack(alignment: .center, spacing: 22) {
+                roundAction("Ember", value: "\(guarded ? max(1, ember / 2) : ember)", icon: "flame.fill", size: 48,
+                            hint: "Spend 2 resolve. Deals \(guarded ? max(1, ember / 2) : ember), ignores defence.",
+                            locked: state.resolve < 2 ? "Need 2 resolve" : nil) { emberAction() }
+                roundAction("Attack", value: "\(guarded ? max(1, strike / 2) : strike)", icon: nil, size: 80,
+                            hint: "Deals \(guarded ? max(1, strike / 2) : strike), then you take \(CombatRules.incoming(nextMove, state, braced: false)).",
+                            locked: nil) { strikeAction() }
+                roundAction("Salve", value: "\(salves)", icon: "cross.vial.fill", size: 48,
+                            hint: "Restore 4 health. \(salves) left.",
+                            locked: salves == 0 ? "No field salves" : nil) { salveAction() }
+            }
+            HStack(spacing: 14) {
+                pill("BRACE", icon: "shield.lefthalf.filled",
+                     hint: "Take \(CombatRules.incoming(nextMove, state, braced: true)) instead and recover 1 resolve.",
+                     locked: nil) { braceAction() }
+                pill("FLEE", icon: "figure.run",
+                     hint: canFlee ? "Run from the fight." : "Too dangerous to run. Needs Finesse \(flee), you have \(state.stat(.finesse)).",
+                     locked: canFlee ? nil : "Finesse \(flee)") { fleeAction() }
+            }
         }
         .disabled(finished)
+        .opacity(finished ? 0.5 : 1)
     }
 
-    private func actionButton(_ title: String, detail: String, icon: String, locked: String? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: icon).font(.title3).frame(width: 26).foregroundStyle(.gold)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.caption).foregroundStyle(.mist)
-                    if let locked = locked { Label(locked, systemImage: "lock.fill").font(.caption.weight(.semibold)).foregroundStyle(.ember) }
+    private func roundAction(_ title: String, value: String, icon: String?, size: CGFloat, hint: String, locked: String?, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 6) {
+            Button(action: action) {
+                VStack(spacing: 2) {
+                    if let icon { Image(systemName: icon).font(.title3) } else { Text(title).font(.headline) }
+                    Text(value).font((icon == nil ? Font.title3 : .caption).monospacedDigit().weight(.semibold))
+                        .foregroundStyle(icon == nil ? Color.mist : Color.cream)
                 }
-                Spacer()
+                .foregroundStyle(.cream)
+                .frame(width: size, height: size)
+                .background(Color.ink.opacity(0.92), in: Circle())
+                .overlay(Circle().stroke(icon == nil ? Color.cream : Color.gold.opacity(0.45), lineWidth: icon == nil ? 4 : 1.5))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .buttonStyle(.plain)
+            .disabled(locked != nil)
+            .opacity(locked != nil ? 0.4 : 1)
+            .accessibilityLabel(title)
+            .accessibilityHint(locked ?? hint)
+            if icon != nil {
+                Text(locked ?? title).font(.caption).foregroundStyle(locked != nil ? Color.ember : Color.mist)
+                    .accessibilityHidden(true)
+            }
         }
-        .buttonStyle(ChoiceButtonStyle())
-        .disabled(locked != nil)
-        .accessibilityHint(locked ?? detail)
     }
 
-    private var combatLog: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Fight log", systemImage: "list.bullet").font(.subheadline.weight(.semibold)).foregroundStyle(.cream)
-            ForEach(Array(log.suffix(6).enumerated()), id: \.offset) { _, line in
-                Text(line).font(.caption).foregroundStyle(.cream.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
+    private func pill(_ title: String, icon: String, hint: String, locked: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(title).font(.subheadline.weight(.semibold)).tracking(1)
+                Image(systemName: locked == nil ? icon : "lock.fill").font(.footnote)
             }
+            .foregroundStyle(.cream)
+            .padding(.horizontal, 26).padding(.vertical, 9)
+            .frame(minHeight: 44)
+            .background(Color.ink.opacity(0.92), in: Capsule())
+            .overlay(Capsule().stroke(Color.gold.opacity(0.3), lineWidth: 1))
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.black.opacity(0.34), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .buttonStyle(.plain)
+        .disabled(locked != nil)
+        .opacity(locked != nil ? 0.45 : 1)
+        .accessibilityLabel(title.capitalized)
+        .accessibilityHint(hint)
+    }
+
+    private func badge(icon: String, value: Int) -> some View {
+        ZStack {
+            Image(systemName: icon).font(.title2).foregroundStyle(Color.ink)
+                .overlay(Image(systemName: "shield").font(.title2).foregroundStyle(Color.mist.opacity(0.6)))
+            Text("\(value)").font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.cream)
+        }
     }
 
     // MARK: Actions
